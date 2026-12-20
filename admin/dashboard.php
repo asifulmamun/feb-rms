@@ -1,5 +1,11 @@
 <?php
 	session_start();
+
+	// Only a logged-in main admin may see the dashboard.
+	if ( empty( $_SESSION['username'] ) || ( $_SESSION['power'] ?? '' ) !== 'mainAdmin' ) {
+		header( 'location:admin.php' );
+		exit;
+	}
  ?>
 
 

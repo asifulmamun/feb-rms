@@ -13,7 +13,7 @@
 						<div id="myProgress">
 						  	<div style="height:30px !important;" class="progress">
 							  <div id="failledbar" class="progress-bar progress-bar-striped active failled_bar" style="width: 20%"></div>
-							  <div id="failledbar" class="progress-bar progress-bar-striped active" style="width: 10%;background-color:rgba(255, 0, 0, 0.81);"></div>
+							  <div id="failledbar2" class="progress-bar progress-bar-striped active" style="width: 10%;background-color:rgba(255, 0, 0, 0.81);"></div>
 							</div>
 						</div>
 					</div>

@@ -1,75 +1,62 @@
 <?php
-	include 'init.php';
-	include $conn2; //connection for database
-	$mainAdminUserName = $_POST['mainAdminUserName'];
-	$mainAdminPassword = $_POST['mainAdminPassword'];
-	$mainAdminPin = $_POST['mainAdminPin'];
-	if (!empty($mainAdminUserName)) {
-		echo 'User Name Is '.$mainAdminUserName.'<br>';
-		if (!empty($mainAdminPassword) && $_POST['mainAdminPassword2'] == $mainAdminPassword) {
-			echo 'User PassWord Is '.$mainAdminPassword.'<br>';			
-				if (!empty($mainAdminPin)) {
-					echo 'User Pin Is '.$mainAdminPin.'<br>';
-						/* Create New Table */
-						$tablecreatemainadmin = "CREATE TABLE `resultswkc`.`admin` ( `useridmainadmin` INT(1) NOT NULL AUTO_INCREMENT , `usernamemainadmin` VARCHAR(50) NOT NULL , `passwordmainadmin` VARCHAR(200) NOT NULL , `pinmainadmin` INT(4) NOT NULL , PRIMARY KEY (`useridmainadmin`)) ENGINE = InnoDB;";
-							if (mysqli_query($conn, $tablecreatemainadmin)) {
-							    echo "New Table created successfully";
-							    /* New Data Insert In Admin Table */
-								$mainadmintableinsertdata = "INSERT INTO `admin` (`useridmainadmin`, `usernamemainadmin`, `passwordmainadmin`, `pinmainadmin`) VALUES (NULL, '$mainAdminUserName', MD5('$mainAdminPassword'), '$mainAdminPin');";
-								if (mysqli_query($conn, $mainadmintableinsertdata)) {
-								    echo "New Data created successfully in admin table";
-								    /* Create User Rules Row in table column */
-								    $permissionfortableadminindata = "ALTER TABLE `admin` ADD `permission` VARCHAR(20) NOT NULL ;";
-								    if (mysqli_query($conn, $permissionfortableadminindata)) {
-								    	echo "<br> And Now Add permission Row The Admin of ".$mainAdminUserName."  Created";
-								    	/* Updata Row Data in Admin Table Rules Create */
-								    	$addrulesmainadmininpermissionrow = "UPDATE `admin` SET `permission` = 'mainAdmin' WHERE `admin`.`useridmainadmin` = 1;";
-								    	if (mysqli_query($conn, $addrulesmainadmininpermissionrow)) {
-								    		echo "<br> Main Admin Permission Create successfully In Table Admin Column Permission and row mainAdmin";
-								    		echo '<br>Please Now go to your <a href="admin.php">dashboard</a>';
-								    	} else {
-								    		echo "<br> No Permission mainAdmin Create in Admin Table Permission Column and value that means Row mainAdmin Creating So Deleted All Data and this table.";
-											/* Drop Main Admin Table */
-										    $dropadmintable = "DROP TABLE `admin`";
-										    if (mysqli_query($conn, $dropadmintable)) {
-										    echo "<br>The Table Admin Deleted successfully Because Data Has Not Inserted";
-											} else{
-												echo "<br>Admin Table Deleting Failed";
-											}
-								    	}
-									} else{
-										echo "<br> No Permission Row Created So Deleted All Data and this table.";
-										/* Drop Main Admin Table */
-									    $dropadmintable = "DROP TABLE `admin`";
+	include_once __DIR__ . '/init.php';
+	include $conn2; // connection for database
 
-									    if (mysqli_query($conn, $dropadmintable)) {
-									    echo "<br>The Table Admin Deleted successfully Because Data Has Not Inserted";
-										} else{
-											echo "<br>Admin Table Deleting Failed";
-										}
-									}
-								} else {
-								    echo "Error Insert Data in admin table ".mysqli_error($conn);
-
-								    /* Drop Main Admin Table */
-								    $dropadmintable = "DROP TABLE `admin`";
-								    if (mysqli_query($conn, $dropadmintable)) {
-								    echo "<br>The Table Admin Deleted successfully Because Data Has Not Inserted";
-									} else{
-										echo "<br>Admin Table Deleting Failed";
-									}
-								}
-							} else {
-							    echo "Error Create table admin ".mysqli_error($conn);
-							    echo '<br>Please If you Already Register As Admin Or Any rules go to your <a href="'.$adminUrl.'">dashboard</a>'; // init.php
-							}
-				} else{
-					echo "User Name And PassWord Filled Pin does not set up.";
-				}
-		} else{
-			echo 'User Name Filled Up But Password Setup Failed Or Password Does not match, Please Fill Up This';
-		}
-	} else{
-		echo 'Please Fill Up User Name';
+	if ( $_SERVER['REQUEST_METHOD'] !== 'POST' ) {
+		header( 'location:install.php' );
+		exit;
 	}
- ?>
+
+	$mainAdminUserName  = trim( $_POST['mainAdminUserName'] ?? '' );
+	$mainAdminPassword  = $_POST['mainAdminPassword'] ?? '';
+	$mainAdminPassword2 = $_POST['mainAdminPassword2'] ?? '';
+	$mainAdminPin       = trim( $_POST['mainAdminPin'] ?? '' );
+
+	function feb_install_fail( $message ) {
+		echo htmlspecialchars( $message, ENT_QUOTES, 'UTF-8' );
+		echo '<br><a href="install.php">Back</a>';
+		exit;
+	}
+
+	if ( $mainAdminUserName === '' ) {
+		feb_install_fail( 'Please fill up the user name.' );
+	}
+	if ( strlen( $mainAdminPassword ) < 4 || $mainAdminPassword !== $mainAdminPassword2 ) {
+		feb_install_fail( 'Password must be at least 4 characters and both passwords must match.' );
+	}
+	if ( ! preg_match( '/^\d{2,4}$/', $mainAdminPin ) ) {
+		feb_install_fail( 'PIN must be 2 to 4 digits.' );
+	}
+
+	/* Admin table. The database name comes from config.php through the connection. */
+	$createTable = "CREATE TABLE IF NOT EXISTS `admin` (
+		`useridmainadmin` INT NOT NULL AUTO_INCREMENT,
+		`usernamemainadmin` VARCHAR(50) NOT NULL,
+		`passwordmainadmin` VARCHAR(255) NOT NULL,
+		`pinmainadmin` VARCHAR(255) NOT NULL,
+		`permission` VARCHAR(20) NOT NULL,
+		PRIMARY KEY (`useridmainadmin`),
+		UNIQUE KEY `usernamemainadmin` (`usernamemainadmin`)
+	) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;";
+	if ( ! mysqli_query( $conn, $createTable ) ) {
+		feb_install_fail( 'Could not create the admin table.' );
+	}
+
+	/* Only one main admin can be installed. */
+	$existing = mysqli_query( $conn, "SELECT 1 FROM `admin` WHERE `permission` = 'mainAdmin' LIMIT 1" );
+	if ( $existing && mysqli_num_rows( $existing ) > 0 ) {
+		echo 'The main admin is already installed. Go to the <a href="' . htmlspecialchars( $adminUrl . 'admin.php', ENT_QUOTES, 'UTF-8' ) . '">login page</a>.';
+		exit;
+	}
+
+	$passwordHash = password_hash( $mainAdminPassword, PASSWORD_DEFAULT );
+	$pinHash      = password_hash( $mainAdminPin, PASSWORD_DEFAULT );
+	$permission   = 'mainAdmin';
+
+	$stmt = mysqli_prepare( $conn, 'INSERT INTO `admin` (`usernamemainadmin`, `passwordmainadmin`, `pinmainadmin`, `permission`) VALUES (?, ?, ?, ?)' );
+	mysqli_stmt_bind_param( $stmt, 'ssss', $mainAdminUserName, $passwordHash, $pinHash, $permission );
+	if ( ! mysqli_stmt_execute( $stmt ) ) {
+		feb_install_fail( 'Could not save the admin account.' );
+	}
+
+	echo 'Main admin created. Please go to the <a href="' . htmlspecialchars( $adminUrl . 'admin.php', ENT_QUOTES, 'UTF-8' ) . '">login page</a>.';

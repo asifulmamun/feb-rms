@@ -42,3 +42,18 @@ Recorded only. No code was changed.
 9. **Debug output.** `configaration/connect.php` and `super-connect.php` echo "Connected In Connect.php" on every include, and `connect.php` sends a `header()` after output on failure.
 10. **No access control.** `admin/dashboard.php` does not check the session.
 11. **Duplicate id.** `admin/install/failled.php` uses `id="failledbar"` twice.
+
+## Fixes (2026-12-20)
+
+- 1: hardcoded admin username, password and PIN removed. `admin/admin.php` is now a login form that checks the `admin` table.
+- 2: all queries with user input use prepared statements.
+- 3, 5: password and PIN are stored with `password_hash()` and checked with `password_verify()`, so the PIN now matches.
+- 4: the installer no longer prints the submitted values; it only says what failed.
+- 6: `init.php` and `super-connect.php` use `__DIR__` paths, so Install works.
+- 7: `CREATE TABLE IF NOT EXISTS admin` runs on the database from `config.php`, with the `permission` column and a unique username; a second install is refused.
+- 9: connection files no longer echo debug text; on failure they stop with a 500 and a short message.
+- 10: `dashboard.php` redirects to the login page unless a main admin is logged in. The session no longer holds the password or PIN.
+- 11: second progress bar id renamed to `failledbar2`.
+- `index.php`: `session_start()` moved before output and the username is escaped.
+
+Still open: 8, `signup.php` does not exist. An old `admin` table made by the earlier installer (MD5 hashes, INT PIN) must be dropped and installed again.
